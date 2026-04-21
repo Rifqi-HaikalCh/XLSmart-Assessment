@@ -1,34 +1,32 @@
 package id.co.xl.task.subscribertransaction.service;
 
 import id.co.xl.task.subscribertransaction.model.response.GetPinRs;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.web.reactive.function.client.WebClientResponseException;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestTemplate;
 
-@Slf4j
 @Service
+@RequiredArgsConstructor
 public class PinService {
-    @Autowired
-    private WebClient genericWebClient;
 
-    public GetPinRs getPin(String msisdn) {
-        GetPinRs getPinRs = new GetPinRs().setStatus("error");
-        String uri = "/subscriber/628191234561/pin";
+    private final RestTemplate restTemplate;
+
+    public GetPinRs getSubscriberPin(String msisdn) {
+        String url = "https://4k38m.wiremockapi.cloud/subscriber/" + msisdn + "/pin";
+
         try {
-            ResponseEntity<GetPinRs> getPinRsResponseEntity = this.genericWebClient.get()
-                    .uri(uri).retrieve()
-                    .toEntity(GetPinRs.class)
-                    .block();
-
-            log.info("[GET HTTP RESPONSE - SUCCESS][{}][{}][{}]", uri, getPinRsResponseEntity.getStatusCode(), getPinRsResponseEntity.getBody());
-            getPinRs = getPinRsResponseEntity.getBody();
-        } catch (WebClientResponseException ex) {
-            log.info("[GET HTTP RESPONSE - FAILED][{}][{}][{}]", uri, ex.getStatusCode(), ex.getResponseBodyAsString());
+            return restTemplate.getForObject(url, GetPinRs.class);
+        } catch (HttpClientErrorException.NotFound e) {
+            return new GetPinRs()
+                    .setStatus("failed")
+                    .setCode("01")
+                    .setMessage("subscriber not found");
+        } catch (Exception e) {
+            return new GetPinRs()
+                    .setStatus("failed")
+                    .setCode("99")
+                    .setMessage("system error");
         }
-
-        return getPinRs;
     }
 }

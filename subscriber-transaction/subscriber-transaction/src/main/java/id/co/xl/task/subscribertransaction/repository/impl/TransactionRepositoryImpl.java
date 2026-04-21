@@ -1,27 +1,33 @@
 package id.co.xl.task.subscribertransaction.repository.impl;
 
-import id.co.xl.task.subscribertransaction.model.entity.TransactionDetail;
+import id.co.xl.task.subscribertransaction.model.response.MonthlyTransactionItemRs;
 import id.co.xl.task.subscribertransaction.repository.TransactionRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.jdbc.core.BeanPropertyRowMapper;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
 @Repository
+@RequiredArgsConstructor
 public class TransactionRepositoryImpl implements TransactionRepository {
-    @Autowired
-    private NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 
-    @Value("${query.transaction.fetchbymsisdn}")
-    private String queryFetchByMSISDN;
+    private final JdbcTemplate jdbcTemplate;
 
     @Override
-    public List<TransactionDetail> fetchByMSISDN(String msisdn) {
-        MapSqlParameterSource params = new MapSqlParameterSource();
-        return namedParameterJdbcTemplate.query(queryFetchByMSISDN, params, BeanPropertyRowMapper.newInstance(TransactionDetail.class));
+    public List<MonthlyTransactionItemRs> getMonthlySummaryByMsisdn(String msisdn) {
+        String sql = "SELECT DATE_FORMAT(transaction_date, '%Y-%m') AS month, " +
+                "SUM(amount) AS totalAmount, " +
+                "COUNT(id) AS totalTransaction " +
+                "FROM transaction " +
+                "WHERE msisdn = ? " +
+                "GROUP BY DATE_FORMAT(transaction_date, '%Y-%m') " +
+                "ORDER BY month DESC";
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> new MonthlyTransactionItemRs()
+                        .setMonth(rs.getString("month"))
+                        .setTotalAmount(rs.getLong("totalAmount"))
+                        .setTotalTransaction(rs.getInt("totalTransaction")),
+                msisdn);
     }
 }

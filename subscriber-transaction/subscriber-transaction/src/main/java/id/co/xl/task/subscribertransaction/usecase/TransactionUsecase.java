@@ -1,38 +1,47 @@
 package id.co.xl.task.subscribertransaction.usecase;
 
-import id.co.xl.task.subscribertransaction.model.entity.TransactionDetail;
+import id.co.xl.task.subscribertransaction.model.request.GetMonthlyTransactionRq;
 import id.co.xl.task.subscribertransaction.model.response.GenericResponse;
 import id.co.xl.task.subscribertransaction.model.response.GetPinRs;
+import id.co.xl.task.subscribertransaction.model.response.MonthlyTransactionItemRs;
 import id.co.xl.task.subscribertransaction.repository.TransactionRepository;
 import id.co.xl.task.subscribertransaction.service.PinService;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-@Slf4j
-@Component
+@Service
+@RequiredArgsConstructor
 public class TransactionUsecase {
-    @Autowired
-    private TransactionRepository transactionRepository;
 
-    @Autowired
-    private PinService pinService;
+    private final PinService pinService;
+    private final TransactionRepository transactionRepository;
 
-    public ResponseEntity<Object> getTransactionSummary(String msisdn) {
-        GenericResponse<List<TransactionDetail>> detailGenericResponse = new GenericResponse<List<TransactionDetail>>()
+    public GenericResponse<List<MonthlyTransactionItemRs>> getMonthlyTransaction(GetMonthlyTransactionRq request) {
+        GenericResponse<List<MonthlyTransactionItemRs>> response = new GenericResponse<>();
+
+        GetPinRs mockResponse = pinService.getSubscriberPin(request.getMsisdn());
+
+        if (mockResponse == null || "01".equals(mockResponse.getCode())) {
+            return response.setStatus("failed")
+                    .setCode("01")
+                    .setMessage("subscriber not found")
+                    .setData(null);
+        }
+
+        if (!request.getPin().equals(mockResponse.getData())) {
+            return response.setStatus("failed")
+                    .setCode("02")
+                    .setMessage("invalid pin")
+                    .setData(null);
+        }
+
+        List<MonthlyTransactionItemRs> transactionData = transactionRepository.getMonthlySummaryByMsisdn(request.getMsisdn());
+
+        return response.setStatus("ok")
                 .setCode("00")
                 .setMessage("success")
-                .setStatus("ok");
-
-        List<TransactionDetail> transactionDetailList = transactionRepository.fetchByMSISDN(msisdn);
-
-        GetPinRs getPinRs = pinService.getPin(msisdn);
-
-        detailGenericResponse.setData(transactionDetailList);
-        return new ResponseEntity<>(detailGenericResponse, HttpStatus.OK);
+                .setData(transactionData);
     }
 }
